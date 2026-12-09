@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>头盔检测系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #ececec;
+            min-height: 100vh;
+            color: #1f2937;
+            padding: 24px;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background:
+                radial-gradient(circle at 10% 20%, rgba(59, 130, 246, 0.03) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.03) 0%, transparent 20%);
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* 页面头部 */
+        .header {
+            text-align: center;
+            padding: 32px 20px;
+            margin-bottom: 24px;
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        .header h1 {
+            font-size: 1.8em;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #111827;
+        }
+
+        .header p {
+            font-size: 0.95em;
+            color: #6b7280;
+        }
+
+        /* 标签页 */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            justify-content: center;
+            flex-wrap: wrap;
+            background: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        .tab {
+            background: transparent;
+            border: 1px solid #d1d5db;
+            color: #374151;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+
+        .tab:hover {
+            background: #f9fafb;
+            border-color: #9ca3af;
+        }
+
+        .tab.active {
+            background: #111827;
+            border-color: #111827;
+            color: #ffffff;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 布局 */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 卡片 */
+        .video-card, .image-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+        }
+
+        .video-container, .image-container {
+            position: relative;
+            width: 100%;
+            background: #f9fafb;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 400px;
+            border: 1px solid #e5e7eb;
+        }
+
+        video, img {
+            max-width: 100%;
+            max-height: 70vh;
+            display: block;
+            width: auto;
+            height: auto;
+        }
+
+        canvas {
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .placeholder {
+            text-align: center;
+            color: #6b7280;
+            padding: 60px 20px;
+        }
+
+        .placeholder-icon {
+            font-size: 3.5em;
+            margin-bottom: 12px;
+            opacity: 0.7;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 18px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: #111827;
+            color: #ffffff;
+            border: 1px solid #111827;
+            padding: 10px 22px;
+            border-radius: 6px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            background: #374151;
+            border-color: #374151;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-success { background: #059669; border-color: #059669; }
+        .btn-success:hover { background: #047857; border-color: #047857; }
+        .btn-danger { background: #dc2626; border-color: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+        .btn-warning { background: #d97706; border-color: #d97706; }
+        .btn-warning:hover { background: #b45309; border-color: #b45309; }
+
+        .status-indicator {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: #059669;
+            color: #ffffff;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: 500;
+            z-index: 10;
+        }
+
+        .status-indicator.off {
+            background: #6b7280;
+        }
+
+        .status-indicator.processing {
+            background: #2563eb;
+        }
+
+        /* 信息面板 */
+        .info-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 18px;
+            border: 1px solid #d1d5db;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+        }
+
+        .stat-title {
+            font-size: 0.8em;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-item {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            border: 1px solid #d1d5db;
+        }
+
+        .stat-item.full {
+            grid-column: span 2;
+        }
+
+        .stat-number {
+            font-size: 1.6em;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .stat-item.with-helmet .stat-number { color: #059669; }
+        .stat-item.without-helmet .stat-number { color: #dc2626; }
+        .stat-item.total .stat-number { color: #2563eb; }
+
+        /* 检测列表 */
+        .detection-list {
+            max-height: 550px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .detection-item {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #2563eb;
+            border: 1px solid #e5e7eb;
+            border-left-width: 4px;
+        }
+
+        .detection-item.has-helmet {
+            border-left-color: #059669;
+        }
+
+        .detection-item.without-helmet {
+            border-left-color: #dc2626;
+        }
+
+        .detection-item.selected {
+            background: #dbeafe;
+            border-color: #3b82f6;
+        }
+
+        .detection-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .detection-id {
+            font-weight: 600;
+            font-size: 0.95em;
+            color: #111827;
+        }
+
+        .detection-pos {
+            font-size: 0.8em;
+            color: #6b7280;
+        }
+
+        .detection-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .badge-success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .badge-danger {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .detection-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .detection-list::-webkit-scrollbar-track {
+            background: #f3f4f6;
+            border-radius: 3px;
+        }
+
+        .detection-list::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 3px;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            border: 2px dashed #9ca3af;
+            border-radius: 12px;
+            padding: 36px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #f9fafb;
+            margin-bottom: 16px;
+        }
+
+        .upload-area:hover {
+            background: #f3f4f6;
+            border-color: #9ca3af;
+        }
+
+        .upload-area.dragging {
+            background: #eff6ff;
+            border-color: #2563eb;
+        }
+
+        .upload-icon {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .upload-text {
+            font-size: 1em;
+            color: #374151;
+            font-weight: 500;
+        }
+
+        .upload-hint {
+            font-size: 0.85em;
+            color: #6b7280;
+            margin-top: 6px;
+        }
+
+        /* 加载中 */
+        .loading-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255, 255, 255, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e5e7eb;
+            border-top-color: #2563eb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #111827;
+            font-size: 1em;
+        }
+
+        /* 摄像头选择控件 */
+        .camera-selector {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .camera-selector label {
+            font-size: 0.9em;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .camera-selector select {
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            background: #ffffff;
+            font-size: 0.9em;
+            min-width: 200px;
+            cursor: pointer;
+        }
+
+        .camera-selector select:disabled {
+            background: #f3f4f6;
+            cursor: not-allowed;
+        }
+
+        .resolution-selector {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .resolution-selector button {
+            padding: 6px 12px;
+            border: 1px solid #d1d5db;
+            background: #ffffff;
+            border-radius: 4px;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .resolution-selector button.active {
+            background: #111827;
+            color: #ffffff;
+            border-color: #111827;
+        }
+
+        .resolution-selector button:hover:not(.active) {
+            background: #f3f4f6;
+        }
+
+        /* 摄像头源选择 */
+        .camera-source-toggle {
+            display: flex;
+            gap: 0;
+            justify-content: center;
+            margin-bottom: 12px;
+        }
+
+        .source-btn {
+            padding: 8px 20px;
+            border: 1px solid #d1d5db;
+            background: #ffffff;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .source-btn:first-child { border-radius: 6px 0 0 6px; }
+        .source-btn:last-child { border-radius: 0 6px 6px 0; }
+
+        .source-btn.active {
+            background: #111827;
+            color: #ffffff;
+            border-color: #111827;
+        }
+
+        .source-btn:hover:not(.active) { background: #f3f4f6; }
+
+        .rtsp-config {
+            display: none;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+
+        .rtsp-config.visible { display: block; }
+
+        .rtsp-input-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+
+        .rtsp-input-row input {
+            flex: 1;
+            min-width: 250px;
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.9em;
+        }
+
+        .rtsp-status {
+            font-size: 0.85em;
+            margin-top: 6px;
+        }
+
+        .rtsp-status.connected { color: #059669; }
+        .rtsp-status.disconnected { color: #6b7280; }
+        .rtsp-status.error { color: #dc2626; }
+        .rtsp-status.connecting { color: #d97706; }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            body { padding: 12px; }
+            .header h1 { font-size: 1.4em; }
+            .main-layout { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 页面头部 -->
+        <div class="header">
+            <h1>头盔检测系统</h1>
+            <p>YOLOv8深度学习 - 摄像头/图片/视频检测</p>
+        </div>
+
+        <!-- 标签页导航 -->
+        <div class="tabs">
+            <button class="tab active" data-tab="camera">[摄像头] 实时检测</button>
+            <button class="tab" data-tab="image">[图片] 上传分析</button>
+            <button class="tab" data-tab="video">[视频] 帧检测</button>
+            <button class="tab" data-tab="offense">[违规] 记录查看</button>
+        </div>
+
+        <!-- ==================== 摄像头标签页 ==================== -->
+        <div class="tab-content active" id="camera">
+            <div class="main-layout">
+                <div class="video-card">
+                    <div class="camera-source-toggle">
+                        <button class="source-btn active" id="source-usb" onclick="switchCameraSource('usb')">📷 USB/本地摄像头</button>
+                        <button class="source-btn" id="source-rtsp" onclick="switchCameraSource('rtsp')">🌐 网络摄像头(RTSP)</button>
+                    </div>
+
+                    <!-- USB摄像头配置 -->
+                    <div id="usb-config">
+                        <div class="camera-selector">
+                            <label>📹 选择摄像头:</label>
+                            <select id="camera-device-select" onchange="onCameraDeviceChange()">
+                                <option value="">正在扫描设备...</option>
+                            </select>
+                            <div class="resolution-selector">
+                                <button class="active" data-res="640" onclick="setResolution(this, 640)">标清</button>
+                                <button data-res="1280" onclick="setResolution(this, 1280)">高清</button>
+                                <button data-res="1920" onclick="setResolution(this, 1920)">全高清</button>
+                            </div>
+                            <button class="btn" style="padding:6px 12px;font-size:0.85em;" onclick="refreshCameraDevices()">🔄 刷新</button>
+                        </div>
+                    </div>
+
+                    <!-- RTSP网络摄像头配置 -->
+                    <div id="rtsp-config" class="rtsp-config">
+                        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
+                            <button class="btn" style="padding:6px 14px;font-size:0.85em;" onclick="scanOnvifDevices()" id="onvif-scan-btn">🔍 自动发现设备</button>
+                            <input type="text" id="rtsp-username" placeholder="用户名" style="width:80px;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:0.85em;" />
+                            <input type="password" id="rtsp-password" placeholder="密码" style="width:100px;padding:6px 8px;border:1px solid #d1d5db;border-radius:4px;font-size:0.85em;" />
+                        </div>
+                        <div id="onvif-device-list" style="display:none;margin-bottom:10px;max-height:150px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:6px;background:#ffffff;"></div>
+                        <div class="rtsp-input-row">
+                            <input type="text" id="rtsp-url-input" placeholder="rtsp://username:password@ip:port/path" />
+                        </div>
+                        <div class="rtsp-status disconnected" id="rtsp-status-text">未连接</div>
+                    </div>
+
+                    <div class="video-container">
+                        <div class="status-indicator off" id="camera-status">离线</div>
+                        <div class="placeholder" id="camera-placeholder">
+                            <div class="placeholder-icon">📷</div>
+                            <h3>摄像头未启动</h3>
+                            <p style="margin-top:10px;color:#6b7280;">选择摄像头源后点击下方按钮启动检测</p>
+                            <p style="margin-top:6px;font-size:0.85em;color:#9ca3af;">支持USB摄像头和网线直连RTSP网络摄像头</p>
+                        </div>
+                        <video id="camera-preview" autoplay playsinline style="display:none;"></video>
+                        <img id="rtsp-preview" style="display:none;max-width:100%;max-height:70vh;" />
+                        <canvas id="camera-canvas"></canvas>
+                    </div>
+
+                    <div class="controls">
+                        <button class="btn btn-success" id="camera-start" onclick="startCamera()">启动摄像头</button>
+                        <button class="btn btn-danger" id="camera-stop" onclick="stopCamera()" disabled>停止</button>
+                        <label style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:0.9em;cursor:pointer;user-select:none;">
+                            <input type="checkbox" id="voice-alert-toggle" checked onchange="voiceAlertEnabled = this.checked" style="cursor:pointer;" />
+                            🔊 语音预警
+                        </label>
+                    </div>
+                </div>
+
+                <div class="info-panel">
+                    <div class="stat-card">
+                        <div class="stat-title">检测统计</div>
+                        <div class="stats-grid">
+                            <div class="stat-item full total">
+                                <div class="stat-number" id="total-people">0</div>
+                                <div class="stat-label">总人数</div>
+                            </div>
+                            <div class="stat-item with-helmet">
+                                <div class="stat-number" id="with-helmet">0</div>
+                                <div class="stat-label">戴头盔</div>
+                            </div>
+                            <div class="stat-item without-helmet">
+                                <div class="stat-number" id="without-helmet">0</div>
+                                <div class="stat-label">未戴头盔</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-title">检测详情</div>
+                        <div class="detection-list" id="detection-list">
+                            <div style="text-align:center;color:#6b7280;padding:30px;">无数据</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 图片标签页 ==================== -->
+        <div class="tab-content" id="image">
+            <div class="main-layout">
+                <div class="image-card">
+                    <div class="upload-area" id="image-upload" onclick="document.getElementById('image-input').click()">
+                        <div class="upload-icon">📤</div>
+                        <div class="upload-text">点击或拖拽图片到此处</div>
+                        <div class="upload-hint">支持 JPG、PNG、BMP 格式</div>
+                    </div>
+                    <input type="file" id="image-input" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
+
+                    <div class="image-container" id="image-container" style="display:none;">
+                        <div class="status-indicator processing" id="image-status">分析中</div>
+                        <img id="image-preview" alt="">
+                        <canvas id="image-canvas"></canvas>
+                    </div>
+
+                    <div class="controls">
+                        <button class="btn btn-success" onclick="detectImage()" id="image-detect-btn" disabled>分析</button>
+                        <button class="btn btn-warning" onclick="resetImage()">重置</button>
+                    </div>
+                </div>
+
+                <div class="info-panel">
+                    <div class="stat-card">
+                        <div class="stat-title">检测统计</div>
+                        <div class="stats-grid">
+                            <div class="stat-item full total">
+                                <div class="stat-number" id="image-total">0</div>
+                                <div class="stat-label">总人数</div>
+                            </div>
+                            <div class="stat-item with-helmet">
+                                <div class="stat-number" id="image-with">0</div>
+                                <div class="stat-label">戴头盔</div>
+                            </div>
+                            <div class="stat-item without-helmet">
+                                <div class="stat-number" id="image-without">0</div>
+                                <div class="stat-label">未戴头盔</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-title">检测详情</div>
+                        <div class="detection-list" id="image-list">
+                            <div style="text-align:center;color:#6b7280;padding:30px;">上传图片进行分析</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 视频标签页 ==================== -->
+        <div class="tab-content" id="video">
+            <div class="main-layout">
+                <div class="image-card">
+                    <div class="upload-area" id="video-upload" onclick="document.getElementById('video-input').click()">
+                        <div class="upload-icon">🎬</div>
+                        <div class="upload-text">点击或拖拽视频到此处</div>
+                        <div class="upload-hint">支持 MP4、AVI、MOV 格式</div>
+                    </div>
+                    <input type="file" id="video-input" accept="video/*" style="display:none;" onchange="handleVideoUpload(event)">
+
+                    <div class="image-container" id="video-container" style="display:none;">
+                        <div class="status-indicator off" id="video-status">准备就绪</div>
+                        <video id="video-preview" controls style="max-width:100%;max-height:70vh;"></video>
+                        <canvas id="video-canvas"></canvas>
+                    </div>
+
+                    <div class="controls">
+                        <button class="btn btn-success" onclick="startVideoDetect()" id="video-start-btn" disabled>开始</button>
+                        <button class="btn btn-danger" onclick="stopVideoDetect()" id="video-stop-btn" disabled>停止</button>
+                        <button class="btn btn-warning" onclick="resetVideo()">重置</button>
+                    </div>
+                </div>
+
+                <div class="info-panel">
+                    <div class="stat-card">
+                        <div class="stat-title">检测统计</div>
+                        <div class="stats-grid">
+                            <div class="stat-item full total">
+                                <div class="stat-number" id="video-total">0</div>
+                                <div class="stat-label">总人数</div>
+                            </div>
+                            <div class="stat-item with-helmet">
+                                <div class="stat-number" id="video-with">0</div>
+                                <div class="stat-label">戴头盔</div>
+                            </div>
+                            <div class="stat-item without-helmet">
+                                <div class="stat-number" id="video-without">0</div>
+                                <div class="stat-label">未戴头盔</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-title">检测详情</div>
+                        <div class="detection-list" id="video-list">
+                            <div style="text-align:center;color:#6b7280;padding:30px;">上传视频开始检测</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 违规记录标签页 ==================== -->
+        <div class="tab-content" id="offense">
+            <div class="main-layout">
+                <div class="image-card" style="flex:1;display:flex;flex-direction:column;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+                        <h3 style="margin:0;">违规截图查看</h3>
+                        <button class="btn btn-primary" onclick="refreshOffenses()">刷新列表</button>
+                    </div>
+                    <div style="flex:1;display:flex;align-items:center;justify-content:center;background:#f9fafb;border-radius:8px;min-height:500px;padding:20px;">
+                        <div id="offense-image-container" style="text-align:center;">
+                            <div style="color:#9ca3af;">
+                                <div style="font-size:60px;margin-bottom:20px;">🚨</div>
+                                <p>点击右侧记录查看违规图片</p>
+                            </div>
+                        </div>
+                        <div id="offense-image-wrap" style="display:none;text-align:center;">
+                            <img id="offense-preview" style="max-width:100%;max-height:70vh;border-radius:8px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-panel" style="width:350px;flex-shrink:0;">
+                    <div class="stat-card">
+                        <div class="stat-title">违规记录列表</div>
+                        <div id="offense-list" class="detection-list" style="max-height:70vh;overflow-y:auto;">
+                            <div style="text-align:center;color:#6b7280;padding:30px;">加载中...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 标签页切换
+        // ============================================================
+        document.querySelectorAll('.tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+                document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(tab).classList.add('active');
+                stopAll();
+            });
+        });
+
+        function stopAll() {
+            if (cameraStream) stopCamera();
+            if (videoInterval) stopVideoDetect();
+        }
+
+        // ============================================================
+        // API接口地址
+        // ============================================================
+        const API = {
+            camera: '/api/camera/detect',    // 摄像头实时检测
+            image: '/api/image/detect',       // 图片分析返回结果
+            video: '/api/video/detect'        // 视频帧检测
+        };
+
+        // ============================================================
+        // 工具函数
+        // ============================================================
+        const STREAM_JPEG_QUALITY = 0.75;
+        const sharedCaptureCanvas = document.createElement('canvas');
+        const sharedCaptureCtx = sharedCaptureCanvas.getContext('2d');
+
+        function getStreamMaxWidth() {
+            const resMap = { 640: 640, 1280: 960, 1920: 1280 };
+            return resMap[selectedResolution] || 640;
+        }
+
+        function captureFrameBlob(videoElement) {
+            const srcW = videoElement.videoWidth || 640;
+            const srcH = videoElement.videoHeight || 480;
+            const maxW = getStreamMaxWidth();
+            const scale = srcW > maxW ? maxW / srcW : 1;
+            const outW = Math.round(srcW * scale);
+            const outH = Math.round(srcH * scale);
+
+            sharedCaptureCanvas.width = outW;
+            sharedCaptureCanvas.height = outH;
+            sharedCaptureCtx.drawImage(videoElement, 0, 0, outW, outH);
+
+            return new Promise(resolve => {
+                sharedCaptureCanvas.toBlob(resolve, 'image/jpeg', STREAM_JPEG_QUALITY);
+            });
+        }
+
+        function getDetectionColor(det) {
+            if (det.type === 'vehicle' || det.is_vehicle) return '#3b82f6';
+            if (det.type === 'no_helmet' || det.has_helmet === false) return '#ef4444';
+            return '#22c55e';
+        }
+
+        function getPositionLabel(det) {
+            const x = det.box.x + det.box.w / 2;
+            const y = det.box.y;
+            let posX = '中间';
+            let posY = '顶部';
+            if (x < 0.33) posX = '左侧';
+            else if (x > 0.67) posX = '右侧';
+            if (y > 0.5) posY = '底部';
+            else if (y > 0.25) posY = '中部';
+            return '位置: ' + posX + ' ' + posY;
+        }
+
+        function drawDetections(canvasId, detections, element) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || !element) return;
+
+            const originalWidth = element.videoWidth || element.naturalWidth || 640;
+            const originalHeight = element.videoHeight || element.naturalHeight || 480;
+
+            // 确保视频/图片元素实际在页面中的位置
+            const elementRect = element.getBoundingClientRect();
+            const containerRect = element.parentElement.getBoundingClientRect();
+
+            const displayWidth = elementRect.width;
+            const displayHeight = elementRect.height;
+
+            // 计算相对容器的偏移量
+            const offsetLeft = elementRect.left - containerRect.left;
+            const offsetTop = elementRect.top - containerRect.top;
+
+            // canvas覆盖在视频/图片元素上方，大小与显示大小一致
+            canvas.width = originalWidth;
+            canvas.height = originalHeight;
+            canvas.style.width = displayWidth + 'px';
+            canvas.style.height = displayHeight + 'px';
+            canvas.style.left = offsetLeft + 'px';
+            canvas.style.top = offsetTop + 'px';
+
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (!detections || detections.length === 0) return;
+
+            detections.forEach(det => {
+                const x = det.box.x * originalWidth;
+                const y = det.box.y * originalHeight;
+                const w = det.box.w * originalWidth;
+                const h = det.box.h * originalHeight;
+
+                const color = getDetectionColor(det);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = Math.max(3, originalWidth / 200);
+                ctx.strokeRect(x, y, w, h);
+
+                const label = (det.label || (det.has_helmet ? '戴头盔' : '未戴头盔'));
+                const labelText = label;  // 所有框都不显示百分比
+                ctx.font = 'bold ' + Math.max(14, originalWidth / 60) + 'px Arial';
+                const textMetrics = ctx.measureText(labelText);
+                const padding = 8;
+                const th = Math.max(18, originalWidth / 55);
+
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y - th - 8, textMetrics.width + padding * 2, th + 8);
+                ctx.fillStyle = 'white';
+                ctx.fillText(labelText, x + padding, y - 8);
+            });
+        }
+
+        function updateInfoPanel(prefix, result) {
+            // 统计
+            if (prefix === 'camera') {
+                document.getElementById('total-people').textContent = result.total_people;
+                document.getElementById('with-helmet').textContent = result.with_helmet;
+                document.getElementById('without-helmet').textContent = result.without_helmet;
+            } else if (prefix === 'image') {
+                document.getElementById('image-total').textContent = result.total_people;
+                document.getElementById('image-with').textContent = result.with_helmet;
+                document.getElementById('image-without').textContent = result.without_helmet;
+            } else if (prefix === 'video') {
+                document.getElementById('video-total').textContent = result.total_people;
+                document.getElementById('video-with').textContent = result.with_helmet;
+                document.getElementById('video-without').textContent = result.without_helmet;
+            }
+
+            const listId = prefix === 'camera' ? 'detection-list'
+                : prefix === 'image' ? 'image-list' : 'video-list';
+            const list = document.getElementById(listId);
+            const helmetItems = (result.detections || []).filter(d => d.type === 'helmet' || d.type === 'no_helmet');
+
+            if (helmetItems.length === 0) {
+                list.innerHTML = '<div style="text-align:center;color:#6b7280;padding:30px;">无检测结果</div>';
+                return;
+            }
+
+            list.innerHTML = helmetItems.map(d =>
+                '<div class="detection-item ' + (d.has_helmet ? 'has-helmet' : 'without-helmet') + '">' +
+                    '<div class="detection-info">' +
+                        '<div class="detection-id">' + d.label + ' #' + d.id + '</div>' +
+                        '<div class="detection-pos">' + getPositionLabel(d) + '</div>' +
+                        '<div class="detection-pos">置信度: ' + Math.round(d.confidence * 100) + '%</div>' +
+                    '</div>' +
+                    '<div class="detection-badge ' + (d.has_helmet ? 'badge-success' : 'badge-danger') + '">' +
+                        (d.has_helmet ? '已戴' : '未戴') +
+                    '</div>' +
+                '</div>'
+            ).join('');
+        }
+
+        function createStreamDetector(apiUrl, videoElement, canvasId, prefix) {
+            let running = false;
+            let inFlight = false;
+            let rafId = null;
+
+            async function tick() {
+                if (!running) return;
+                rafId = requestAnimationFrame(tick);
+
+                if (inFlight || videoElement.paused || videoElement.ended) return;
+                if ((videoElement.videoWidth || 0) === 0) return;
+
+                inFlight = true;
+                try {
+                    const blob = await captureFrameBlob(videoElement);
+                    const response = await fetch(apiUrl, { method: 'POST', body: blob });
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            drawDetections(canvasId, result.detections, videoElement);
+                            updateInfoPanel(prefix, result);
+                            // 摄像头模式下触发语音预警
+                            if (prefix === 'camera') {
+                                checkAndTriggerVoiceAlert(result);
+                            }
+                            // 检测到新违规时自动刷新违规列表
+                            if (result.new_offense) {
+                                refreshOffenses();
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error(prefix + ' 检测错误:', e);
+                } finally {
+                    inFlight = false;
+                }
+            }
+
+            return {
+                start() {
+                    if (running) return;
+                    running = true;
+                    tick();
+                },
+                stop() {
+                    running = false;
+                    if (rafId) cancelAnimationFrame(rafId);
+                    rafId = null;
+                    inFlight = false;
+                }
+            };
+        }
+
+        // ============================================================
+        // 摄像头检测（实时）
+        // ============================================================
+        let cameraStream = null;
+        let cameraDetector = null;
+        let selectedCameraDeviceId = '';
+        let selectedResolution = 640;
+        let availableCameras = [];
+        let currentCameraSource = 'usb';
+        let rtspPollingInterval = null;
+        let rtspConnected = false;
+
+        // 语音预警系统
+        let lastVoiceAlertTime = 0;
+        const VOICE_ALERT_COOLDOWN = 5000; // 5秒冷却
+        let voiceAlertEnabled = true;
+        let speechSynthesisUtterance = null;
+
+        function triggerVoiceAlert() {
+            if (!voiceAlertEnabled) return;
+            
+            const now = Date.now();
+            if (now - lastVoiceAlertTime < VOICE_ALERT_COOLDOWN) return;
+            
+            // 如果正在播报，不打断
+            if (window.speechSynthesis.speaking) return;
+            
+            lastVoiceAlertTime = now;
+            
+            try {
+                const utterance = new SpeechSynthesisUtterance('未佩戴头盔，请佩戴头盔安全骑行');
+                utterance.lang = 'zh-CN';
+                utterance.rate = 0.8; // 语速稍慢，让人听清
+                utterance.pitch = 1.0;
+                utterance.volume = 1.0;
+                
+                // 选择中文语音
+                const voices = window.speechSynthesis.getVoices();
+                const chineseVoice = voices.find(v => v.lang.includes('zh') || v.lang.includes('CN'));
+                if (chineseVoice) {
+                    utterance.voice = chineseVoice;
+                }
+                
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                console.error('语音播报失败:', e);
+            }
+        }
+
+        function checkAndTriggerVoiceAlert(result) {
+            // 只在摄像头模式下触发语音预警
+            if (result && (result.without_helmet > 0)) {
+                const hasNoHelmet = (result.detections || []).some(d => d.type === 'no_helmet' || d.has_helmet === false);
+                if (hasNoHelmet) {
+                    triggerVoiceAlert();
+                }
+            }
+        }
+
+        function switchCameraSource(source) {
+            if (cameraStream || rtspConnected) {
+                stopCamera();
+            }
+            currentCameraSource = source;
+            document.getElementById('source-usb').classList.toggle('active', source === 'usb');
+            document.getElementById('source-rtsp').classList.toggle('active', source === 'rtsp');
+            document.getElementById('usb-config').style.display = source === 'usb' ? 'block' : 'none';
+            document.getElementById('rtsp-config').classList.toggle('visible', source === 'rtsp');
+        }
+
+        function setRTSPStatus(status, message) {
+            const el = document.getElementById('rtsp-status-text');
+            el.className = 'rtsp-status ' + status;
+            el.textContent = message;
+        }
+
+        let discoveredDevices = [];
+
+        async function scanOnvifDevices() {
+            const btn = document.getElementById('onvif-scan-btn');
+            const listEl = document.getElementById('onvif-device-list');
+            btn.disabled = true;
+            btn.textContent = '⏳ 扫描中...';
+            listEl.style.display = 'block';
+            listEl.innerHTML = '<div style="padding:10px;text-align:center;color:#6b7280;font-size:0.85em;">正在扫描局域网设备（约4秒）...</div>';
+
+            try {
+                const resp = await fetch('/api/onvif/discover');
+                const data = await resp.json();
+                discoveredDevices = data.devices || [];
+
+                if (discoveredDevices.length === 0) {
+                    listEl.innerHTML = '<div style="padding:10px;text-align:center;color:#6b7280;font-size:0.85em;">未发现设备，请检查网络连接</div>';
+                    setRTSPStatus('disconnected', '未发现ONVIF设备');
+                } else {
+                    listEl.innerHTML = discoveredDevices.map((dev, idx) =>
+                        '<div style="padding:8px 10px;border-bottom:1px solid #f3f4f6;cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onclick="selectOnvifDevice(' + idx + ')">' +
+                            '<div>' +
+                                '<div style="font-size:0.85em;font-weight:500;color:#111827;">' + (dev.manufacturer !== 'Unknown' ? dev.manufacturer + ' ' : '') + dev.model + '</div>' +
+                                '<div style="font-size:0.75em;color:#6b7280;">IP: ' + dev.ip + '</div>' +
+                            '</div>' +
+                            '<button class="btn" style="padding:4px 10px;font-size:0.8em;" onclick="event.stopPropagation();getRtspFromDevice(' + idx + ')">获取RTSP</button>' +
+                        '</div>'
+                    ).join('');
+
+                    setRTSPStatus('connecting', '发现' + discoveredDevices.length + '个设备，正在自动获取RTSP...');
+
+                    // 自动选择第一个设备并获取RTSP地址
+                    if (discoveredDevices.length > 0) {
+                        await getRtspFromDevice(0);
+                    }
+                }
+            } catch (e) {
+                listEl.innerHTML = '<div style="padding:10px;text-align:center;color:#dc2626;font-size:0.85em;">扫描失败: ' + e.message + '</div>';
+                setRTSPStatus('error', '扫描失败: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔍 自动发现设备';
+            }
+        }
+
+        function selectOnvifDevice(idx) {
+            const dev = discoveredDevices[idx];
+            if (dev && dev.xaddr) {
+                getRtspFromDevice(idx);
+            }
+        }
+
+        async function getRtspFromDevice(idx) {
+            const dev = discoveredDevices[idx];
+            if (!dev) return;
+
+            const username = document.getElementById('rtsp-username').value || 'admin';
+            const password = document.getElementById('rtsp-password').value || '';
+
+            setRTSPStatus('connecting', '正在获取RTSP地址...');
+
+            try {
+                const resp = await fetch('/api/onvif/get_rtsp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ xaddr: dev.xaddr, username, password })
+                });
+                const data = await resp.json();
+
+                if (data.success && data.rtsp_url) {
+                    document.getElementById('rtsp-url-input').value = data.rtsp_url;
+                    // 自动聚焦并选中RTSP地址
+                    const rtspInput = document.getElementById('rtsp-url-input');
+                    rtspInput.focus();
+                    rtspInput.select();
+                    setRTSPStatus('disconnected', 'RTSP地址已填充，点击启动连接');
+                } else {
+                    setRTSPStatus('error', data.error || '获取RTSP失败，请检查用户名密码');
+                }
+            } catch (e) {
+                setRTSPStatus('error', '获取错误: ' + e.message);
+            }
+        }
+
+        function isBuiltInCamera(label) {
+            if (!label || label.trim() === '') {
+                return false; // 空label无法判断，返回false让其他逻辑决定
+            }
+            const lowerLabel = label.toLowerCase();
+            const builtInKeywords = ['integrated', 'built-in', '内置', '笔记本', 'integrated camera', 'webcam', 'facetime', 'truevision', 'ir camera', 'hp wide vision', 'lenovo', 'dell integrated'];
+            return builtInKeywords.some(kw => lowerLabel.includes(kw));
+        }
+
+        function isExternalCamera(label) {
+            if (!label || label.trim() === '') {
+                return false; // 空label无法确认为外接
+            }
+            const lowerLabel = label.toLowerCase();
+            // 明确是外接设备的关键词
+            const externalKeywords = ['usb', 'usb2', 'usb3', 'logitech', '海康', '大华', 'hikvision', 'dahua', 'hd pro', 'c920', 'c930', 'brio', '外接', 'external'];
+            // 内置设备关键词（用于排除）
+            const builtInKeywords = ['integrated', 'built-in', '内置', '笔记本', 'webcam', 'facetime', 'truevision', 'ir camera', 'hp wide vision', 'lenovo', 'dell integrated'];
+            if (builtInKeywords.some(kw => lowerLabel.includes(kw))) {
+                return false;
+            }
+            return externalKeywords.some(kw => lowerLabel.includes(kw));
+        }
+
+        function scoreCamera(device, index) {
+            let score = 0;
+            const label = device.label || '';
+            const lowerLabel = label.toLowerCase();
+
+            if (isBuiltInCamera(label)) {
+                score -= 100;
+            } else {
+                score += 50;
+            }
+
+            const usbKeywords = ['usb', 'usb2', 'usb3', 'hd', 'hd camera', 'logitech', '海康', '大华', 'hikvision', 'dahua', '摄像头', 'camera'];
+            usbKeywords.forEach(kw => {
+                if (lowerLabel.includes(kw)) score += 20;
+            });
+
+            if (lowerLabel.includes('front')) score -= 30;
+            if (lowerLabel.includes('back') || lowerLabel.includes('rear') || lowerLabel.includes('environment')) score += 30;
+
+            if (device.deviceId === selectedCameraDeviceId) score += 200;
+
+            return score;
+        }
+
+        function selectBestCamera() {
+            if (availableCameras.length === 0) return '';
+
+            let bestIdx = 0;
+            let bestScore = -Infinity;
+
+            availableCameras.forEach((dev, idx) => {
+                const s = scoreCamera(dev, idx);
+                if (s > bestScore) {
+                    bestScore = s;
+                    bestIdx = idx;
+                }
+            });
+
+            return availableCameras[bestIdx].deviceId;
+        }
+
+        async function refreshCameraDevices() {
+            const select = document.getElementById('camera-device-select');
+            select.innerHTML = '<option value="">正在扫描...</option>';
+
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+                    select.innerHTML = '<option value="">浏览器不支持摄像头枚举</option>';
+                    return;
+                }
+
+                let hasPermission = false;
+                try {
+                    const tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                    tempStream.getTracks().forEach(t => t.stop());
+                    hasPermission = true;
+                } catch (e) {
+                    console.log('需要摄像头权限才能枚举设备');
+                }
+
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                availableCameras = devices.filter(d => d.kind === 'videoinput');
+
+                if (availableCameras.length === 0) {
+                    select.innerHTML = '<option value="">未检测到摄像头</option>';
+                    return;
+                }
+
+                select.innerHTML = '';
+                let externalCameras = [];
+                let builtInCameras = [];
+                let unknownCameras = [];
+
+                availableCameras.forEach((dev, idx) => {
+                    let label = dev.label || '';
+                    if (!label) {
+                        label = hasPermission ? `摄像头 ${idx + 1}` : `摄像头 ${idx + 1}（点击启动以授权）`;
+                    }
+
+                    let isExt = false;
+                    let isInt = false;
+                    if (label && !label.includes('点击启动以授权')) {
+                        isExt = isExternalCamera(label);
+                        isInt = isBuiltInCamera(label);
+                    }
+                    
+                    const isExternal = isExt && !isInt;
+                    const isBuiltIn = isInt && !isExt;
+                    let displayLabel;
+                    if (isExternal) {
+                        displayLabel = '📹 [外接] ' + label;
+                    } else if (isBuiltIn) {
+                        displayLabel = '💻 [内置] ' + label;
+                    } else {
+                        displayLabel = '📷 ' + label;
+                    }
+
+                    const option = document.createElement('option');
+                    option.value = dev.deviceId;
+                    option.textContent = displayLabel;
+                    option.dataset.isExternal = isExternal ? '1' : '0';
+                    select.appendChild(option);
+
+                    if (isExternal) {
+                        externalCameras.push(dev);
+                    } else if (isBuiltIn) {
+                        builtInCameras.push(dev);
+                    } else {
+                        unknownCameras.push(dev);
+                    }
+                });
+
+                // 优先选择顺序：外接摄像头 > 未知设备 > 内置摄像头
+                let bestDevice = null;
+                if (externalCameras.length > 0) {
+                    bestDevice = externalCameras[externalCameras.length - 1];
+                } else if (unknownCameras.length > 0) {
+                    bestDevice = unknownCameras[unknownCameras.length - 1];
+                } else if (builtInCameras.length > 0) {
+                    bestDevice = builtInCameras[0];
+                }
+
+                if (bestDevice) {
+                    select.value = bestDevice.deviceId;
+                    selectedCameraDeviceId = bestDevice.deviceId;
+                    if (externalCameras.length > 0) {
+                        console.log('已自动选择外接摄像头:', bestDevice.label || bestDevice.deviceId);
+                    }
+                }
+
+            } catch (e) {
+                console.error('枚举摄像头失败:', e);
+                select.innerHTML = '<option value="">枚举失败: ' + e.message + '</option>';
+            }
+        }
+
+        function onCameraDeviceChange() {
+            const select = document.getElementById('camera-device-select');
+            selectedCameraDeviceId = select.value;
+        }
+
+        function setResolution(btn, res) {
+            document.querySelectorAll('.resolution-selector button').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedResolution = res;
+
+            if (cameraStream) {
+                stopCamera();
+                setTimeout(startCamera, 300);
+            }
+        }
+
+        async function startCamera() {
+            if (currentCameraSource === 'rtsp') {
+                await startRTSPCamera();
+            } else {
+                await startUSBCamera();
+            }
+        }
+
+        async function startUSBCamera() {
+            try {
+                if (cameraStream) {
+                    stopCamera();
+                }
+
+                // 启动前强制刷新设备列表，确保检测最新接入的外接设备
+                await refreshCameraDevices();
+
+                // 如果刷新后没有选中设备，或选中的是内置摄像头但有外接设备可用，重新选择
+                if (!selectedCameraDeviceId || availableCameras.length > 0) {
+                    const select = document.getElementById('camera-device-select');
+                    // 优先查找外接摄像头
+                    let externalCam = null;
+                    let unknownCam = null;
+                    let builtInCam = null;
+                    for (let i = 0; i < availableCameras.length; i++) {
+                        const dev = availableCameras[i];
+                        const label = dev.label || '';
+                        if (label && isExternalCamera(label)) {
+                            externalCam = dev;
+                        } else if (label && isBuiltInCamera(label)) {
+                            if (!builtInCam) builtInCam = dev;
+                        } else {
+                            unknownCam = dev;
+                        }
+                    }
+                    // 优先使用外接设备 > 未知设备 > 内置
+                    const bestDev = externalCam || unknownCam || builtInCam;
+                    if (bestDev) {
+                        selectedCameraDeviceId = bestDev.deviceId;
+                        select.value = bestDev.deviceId;
+                        if (externalCam) {
+                            console.log('启动时自动选择外接摄像头:', bestDev.label || bestDev.deviceId);
+                        }
+                    }
+                }
+
+                let videoConstraints = {};
+
+                if (selectedCameraDeviceId) {
+                    videoConstraints.deviceId = { exact: selectedCameraDeviceId };
+                } else {
+                    videoConstraints.facingMode = 'environment';
+                }
+
+                const resMap = {
+                    640: { width: 640, height: 480 },
+                    1280: { width: 1280, height: 720 },
+                    1920: { width: 1920, height: 1080 }
+                };
+                const targetRes = resMap[selectedResolution] || resMap[640];
+
+                videoConstraints.width = { ideal: targetRes.width };
+                videoConstraints.height = { ideal: targetRes.height };
+
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: videoConstraints
+                });
+
+                const video = document.getElementById('camera-preview');
+                const rtspImg = document.getElementById('rtsp-preview');
+                rtspImg.style.display = 'none';
+                video.srcObject = cameraStream;
+                video.style.display = 'block';
+                document.getElementById('camera-placeholder').style.display = 'none';
+
+                document.getElementById('camera-start').disabled = true;
+                document.getElementById('camera-stop').disabled = false;
+                document.getElementById('camera-device-select').disabled = true;
+                document.getElementById('camera-status').textContent = '直播中';
+                document.getElementById('camera-status').className = 'status-indicator processing';
+
+                video.onloadeddata = () => {
+                    const track = cameraStream.getVideoTracks()[0];
+                    const settings = track.getSettings();
+                    console.log(`USB摄像头分辨率: ${settings.width}x${settings.height}`);
+                    
+                    // 首次启动检查语音功能
+                    if (voiceAlertEnabled && window.speechSynthesis) {
+                        const voices = window.speechSynthesis.getVoices();
+                        const hasChineseVoice = voices.some(v => v.lang.includes('zh') || v.lang.includes('CN'));
+                        if (!hasChineseVoice && voices.length === 0) {
+                            console.log('语音引擎加载中...');
+                        }
+                    }
+                    
+                    cameraDetector = createStreamDetector(API.camera, video, 'camera-canvas', 'camera');
+                    cameraDetector.start();
+                };
+
+            } catch (e) {
+                alert('摄像头错误: ' + e.message + '\n\n提示：请检查摄像头权限和设备连接');
+                console.error(e);
+                document.getElementById('camera-start').disabled = false;
+                document.getElementById('camera-device-select').disabled = false;
+            }
+        }
+
+        async function startRTSPCamera() {
+            const rtspUrl = document.getElementById('rtsp-url-input').value.trim();
+            if (!rtspUrl) {
+                alert('请输入RTSP地址');
+                return;
+            }
+
+            setRTSPStatus('connecting', '正在连接...');
+            document.getElementById('camera-start').disabled = true;
+
+            try {
+                const resp = await fetch('/api/rtsp/connect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: rtspUrl })
+                });
+                const data = await resp.json();
+
+                if (!data.success) {
+                    setRTSPStatus('error', '连接失败: ' + (data.error || '未知错误'));
+                    document.getElementById('camera-start').disabled = false;
+                    return;
+                }
+
+                rtspConnected = true;
+                setRTSPStatus('connected', `已连接 (${data.status.fps} FPS)`);
+
+                const video = document.getElementById('camera-preview');
+                const rtspImg = document.getElementById('rtsp-preview');
+                video.style.display = 'none';
+                rtspImg.style.display = 'block';
+                document.getElementById('camera-placeholder').style.display = 'none';
+
+                document.getElementById('camera-stop').disabled = false;
+                document.getElementById('camera-status').textContent = '直播中';
+                document.getElementById('camera-status').className = 'status-indicator processing';
+
+                rtspPollingLoop();
+
+            } catch (e) {
+                setRTSPStatus('error', '连接错误: ' + e.message);
+                document.getElementById('camera-start').disabled = false;
+                console.error(e);
+            }
+        }
+
+        async function rtspPollingLoop() {
+            if (!rtspConnected) return;
+
+            try {
+                const resp = await fetch('/api/rtsp/detect');
+                if (resp.status === 202) {
+                    rtspPollingInterval = setTimeout(rtspPollingLoop, 100);
+                    return;
+                }
+                const result = await resp.json();
+
+                if (result.success) {
+                    const rtspImg = document.getElementById('rtsp-preview');
+                    if (result.annotated_image) {
+                        rtspImg.src = result.annotated_image;
+                    }
+
+                    const canvas = document.getElementById('camera-canvas');
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                    updateInfoPanel('camera', result);
+                    // RTSP摄像头模式下触发语音预警
+                    checkAndTriggerVoiceAlert(result);
+                    setRTSPStatus('connected', `已连接 (${result.rtsp_fps || 0} FPS)`);
+                    // 检测到新违规时自动刷新违规列表
+                    if (result.new_offense) {
+                        refreshOffenses();
+                    }
+                }
+            } catch (e) {
+                console.error('RTSP轮询错误:', e);
+            }
+
+            if (rtspConnected) {
+                rtspPollingInterval = setTimeout(rtspPollingLoop, 80);
+            }
+        }
+
+        function stopCamera() {
+            // 停止语音播报
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+            if (currentCameraSource === 'rtsp') {
+                stopRTSPCamera();
+            } else {
+                stopUSBCamera();
+            }
+        }
+
+        function stopUSBCamera() {
+            if (cameraDetector) {
+                cameraDetector.stop();
+                cameraDetector = null;
+            }
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(t => t.stop());
+                cameraStream = null;
+            }
+
+            const video = document.getElementById('camera-preview');
+            video.srcObject = null;
+            video.style.display = 'none';
+            document.getElementById('camera-placeholder').style.display = 'block';
+            document.getElementById('camera-start').disabled = false;
+            document.getElementById('camera-stop').disabled = true;
+            document.getElementById('camera-device-select').disabled = false;
+            document.getElementById('camera-status').textContent = '离线';
+            document.getElementById('camera-status').className = 'status-indicator off';
+
+            const canvas = document.getElementById('camera-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            document.getElementById('total-people').textContent = '0';
+            document.getElementById('with-helmet').textContent = '0';
+            document.getElementById('without-helmet').textContent = '0';
+            document.getElementById('detection-list').innerHTML = '<div style="text-align:center;color:#6b7280;padding:30px;">无数据</div>';
+        }
+
+        async function stopRTSPCamera() {
+            rtspConnected = false;
+            if (rtspPollingInterval) {
+                clearTimeout(rtspPollingInterval);
+                rtspPollingInterval = null;
+            }
+
+            try {
+                await fetch('/api/rtsp/disconnect', { method: 'POST' });
+            } catch (e) {
+                console.error('断开RTSP错误:', e);
+            }
+
+            const rtspImg = document.getElementById('rtsp-preview');
+            rtspImg.style.display = 'none';
+            rtspImg.src = '';
+            document.getElementById('camera-placeholder').style.display = 'block';
+            document.getElementById('camera-start').disabled = false;
+            document.getElementById('camera-stop').disabled = true;
+            document.getElementById('camera-status').textContent = '离线';
+            document.getElementById('camera-status').className = 'status-indicator off';
+            setRTSPStatus('disconnected', '未连接');
+
+            const canvas = document.getElementById('camera-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            document.getElementById('total-people').textContent = '0';
+            document.getElementById('with-helmet').textContent = '0';
+            document.getElementById('without-helmet').textContent = '0';
+            document.getElementById('detection-list').innerHTML = '<div style="text-align:center;color:#6b7280;padding:30px;">无数据</div>';
+        }
+
+        // ============================================================
+        // 图片检测（上传与分析）
+        // ============================================================
+        let uploadedImageData = null;
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                uploadedImageData = event.target.result;
+                const img = document.getElementById('image-preview');
+                img.src = uploadedImageData;
+
+                document.getElementById('image-container').style.display = 'flex';
+                document.getElementById('image-upload').style.display = 'none';
+                document.getElementById('image-detect-btn').disabled = false;
+                document.getElementById('image-status').textContent = '就绪';
+                document.getElementById('image-status').className = 'status-indicator off';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 拖拽上传支持
+        const imageUpload = document.getElementById('image-upload');
+        imageUpload.addEventListener('dragover', e => {
+            e.preventDefault();
+            imageUpload.classList.add('dragging');
+        });
+        imageUpload.addEventListener('dragleave', () => imageUpload.classList.remove('dragging'));
+        imageUpload.addEventListener('drop', e => {
+            e.preventDefault();
+            imageUpload.classList.remove('dragging');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                document.getElementById('image-input').files = e.dataTransfer.files;
+                handleImageUpload({ target: { files: e.dataTransfer.files } });
+            }
+        });
+
+        async function detectImage() {
+            if (!uploadedImageData) {
+                alert('请先上传图片');
+                return;
+            }
+
+            document.getElementById('image-status').textContent = '分析中';
+            document.getElementById('image-status').className = 'status-indicator processing';
+
+            try {
+                const base64 = uploadedImageData.split(',')[1];
+                const binary = atob(base64);
+                const array = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) array[i] = binary.charCodeAt(i);
+                const blob = new Blob([array], { type: 'image/jpeg' });
+
+                const response = await fetch(API.image, {
+                    method: 'POST',
+                    body: blob
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success && result.mode === 'image') {
+                        // 使用后端返回的标注图片
+                        if (result.annotated_image) {
+                            document.getElementById('image-preview').src = result.annotated_image;
+                        }
+                        updateInfoPanel('image', result);
+                        document.getElementById('image-status').textContent = '完成';
+                        document.getElementById('image-status').className = 'status-indicator';
+                        // 图片检测后自动刷新违规列表（后端已保存未戴头盔截图）
+                        if (result.new_offense) {
+                            refreshOffenses();
+                        }
+                    } else {
+                        alert('分析失败: ' + (result.error || '未知错误'));
+                    }
+                } else {
+                    alert('服务器错误');
+                }
+            } catch (e) {
+                alert('分析失败: ' + e.message);
+                console.error(e);
+            }
+        }
+
+        function resetImage() {
+            uploadedImageData = null;
+            document.getElementById('image-input').value = '';
+            document.getElementById('image-container').style.display = 'none';
+            document.getElementById('image-upload').style.display = 'block';
+            document.getElementById('image-detect-btn').disabled = true;
+
+            document.getElementById('image-total').textContent = '0';
+            document.getElementById('image-with').textContent = '0';
+            document.getElementById('image-without').textContent = '0';
+            document.getElementById('image-list').innerHTML = '<div style="text-align:center;color:#6b7280;padding:30px;">上传图片进行分析</div>';
+        }
+
+        // ============================================================
+        // 视频检测（逐帧）
+        // ============================================================
+        let videoInterval = null;
+
+        function handleVideoUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const url = URL.createObjectURL(file);
+            const video = document.getElementById('video-preview');
+            video.src = url;
+
+            document.getElementById('video-container').style.display = 'flex';
+            document.getElementById('video-upload').style.display = 'none';
+            document.getElementById('video-start-btn').disabled = false;
+            document.getElementById('video-status').textContent = '就绪';
+            document.getElementById('video-status').className = 'status-indicator off';
+        }
+
+        const videoUpload = document.getElementById('video-upload');
+        videoUpload.addEventListener('dragover', e => {
+            e.preventDefault();
+            videoUpload.classList.add('dragging');
+        });
+        videoUpload.addEventListener('dragleave', () => videoUpload.classList.remove('dragging'));
+        videoUpload.addEventListener('drop', e => {
+            e.preventDefault();
+            videoUpload.classList.remove('dragging');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('video/')) {
+                document.getElementById('video-input').files = e.dataTransfer.files;
+                handleVideoUpload({ target: { files: e.dataTransfer.files } });
+            }
+        });
+
+        function startVideoDetect() {
+            const video = document.getElementById('video-preview');
+            video.play();
+            document.getElementById('video-status').textContent = '检测中';
+            document.getElementById('video-status').className = 'status-indicator processing';
+            document.getElementById('video-start-btn').disabled = true;
+            document.getElementById('video-stop-btn').disabled = false;
+
+            const doDetect = async () => {
+                if (video.paused || video.ended) return;
+
+                try {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = video.videoWidth;
+                    tempCanvas.height = video.videoHeight;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    tempCtx.drawImage(video, 0, 0);
+
+                    const blob = await new Promise(resolve => tempCanvas.toBlob(resolve, 'image/jpeg', 0.8));
+                    const response = await fetch(API.video, {
+                        method: 'POST',
+                        body: blob
+                    });
+
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success && result.mode === 'video') {
+                            drawDetections('video-canvas', result.detections, video);
+                            updateInfoPanel('video', result);
+                            // 检测到新违规时自动刷新违规列表
+                            if (result.new_offense) {
+                                refreshOffenses();
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error('视频检测错误:', e);
+                }
+            };
+
+            doDetect();
+            videoInterval = setInterval(doDetect, 400);
+        }
+
+        function stopVideoDetect() {
+            const video = document.getElementById('video-preview');
+            video.pause();
+            if (videoInterval) {
+                clearInterval(videoInterval);
+                videoInterval = null;
+            }
+            document.getElementById('video-status').textContent = '已停止';
+            document.getElementById('video-status').className = 'status-indicator off';
+            document.getElementById('video-start-btn').disabled = false;
+            document.getElementById('video-stop-btn').disabled = true;
+
+            const canvas = document.getElementById('video-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function resetVideo() {
+            stopVideoDetect();
+            document.getElementById('video-input').value = '';
+            document.getElementById('video-preview').src = '';
+            document.getElementById('video-container').style.display = 'none';
+            document.getElementById('video-upload').style.display = 'block';
+            document.getElementById('video-start-btn').disabled = true;
+            document.getElementById('video-total').textContent = '0';
+            document.getElementById('video-with').textContent = '0';
+            document.getElementById('video-without').textContent = '0';
+            document.getElementById('video-list').innerHTML = '<div style="text-align:center;color:#6b7280;padding:30px;">上传视频开始检测</div>';
+        }
+
+        // ============================================================
+        // 违规记录功能
+        // ============================================================
+        async function refreshOffenses() {
+            try {
+                const response = await fetch('/api/offenses');
+                const data = await response.json();
+                const listEl = document.getElementById('offense-list');
+                
+                if (!data.success || !data.offenses || data.offenses.length === 0) {
+                    listEl.innerHTML = '<div style="text-align:center;color:#6b7280;padding:30px;">暂无违规记录</div>';
+                    return;
+                }
+                
+                listEl.innerHTML = data.offenses.map((offense, index) => 
+                    '<div class="detection-item without-helmet" style="cursor:pointer;" onclick="viewOffense(\'' + offense.filename + '\', this)">' +
+                        '<div class="detection-info">' +
+                            '<div class="detection-id">违规记录 #' + (data.offenses.length - index) + '</div>' +
+                            '<div class="detection-pos">' + offense.timestamp + '</div>' +
+                        '</div>' +
+                        '<div class="detection-badge badge-danger">未戴头盔</div>' +
+                    '</div>'
+                ).join('');
+            } catch (e) {
+                document.getElementById('offense-list').innerHTML = '<div style="text-align:center;color:#ef4444;padding:30px;">加载失败</div>';
+            }
+        }
+
+        function viewOffense(filename, element) {
+            document.querySelectorAll('#offense-list .detection-item').forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+            
+            const imgUrl = '/api/offenses/' + filename;
+            document.getElementById('offense-image-container').style.display = 'none';
+            document.getElementById('offense-image-wrap').style.display = 'block';
+            document.getElementById('offense-preview').src = imgUrl;
+        }
+
+        // 切换到违规标签页时自动加载
+        document.querySelector('[data-tab="offense"]').addEventListener('click', refreshOffenses);
+
+        // 页面加载完成后自动刷新摄像头列表，自动识别外接设备
+        document.addEventListener('DOMContentLoaded', function() {
+            refreshCameraDevices();
+            // 监听设备变化（外接摄像头插入/拔出时自动刷新）
+            if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+                navigator.mediaDevices.addEventListener('devicechange', function() {
+                    refreshCameraDevices();
+                });
+            }
+            // 预加载语音列表
+            if (window.speechSynthesis) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = function() {
+                    window.speechSynthesis.getVoices();
+                };
+            }
+        });
+    </script>
+</body>
+</html>
